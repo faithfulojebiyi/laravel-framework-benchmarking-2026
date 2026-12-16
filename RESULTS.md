@@ -98,8 +98,11 @@ so its p95 and p99 are noisier than the whole-run figures. Both exclude failed r
 - **The 2,000 req/s ceiling.** The `ramp` profile stops at 2,000 req/s, so it can't rank the bunavel
   builds against each other on throughput, and the gap to Laravel Rust could be larger than shown.
 - **AOT at light load.** bunavel AOT's median at 50 req/s is roughly 20 to 29 ms higher than the
-  other apps' in both rounds, although it has the lowest latency at peak of the bunavel builds. This
-  is being investigated.
+  other apps' in both rounds, although it has the lowest latency at peak of the bunavel builds. It
+  looks like placement, not AOT: an earlier AOT steady run on the plain bunavel app and its database
+  had a 50.7 ms median, and locally the AOT executable, the plain build and the plain build on the
+  canary runtime match within about 0.5 ms at light load. The dedicated AOT app's database may sit
+  farther away; each feed request makes 3 sequential queries.
 - **Drizzle failures.** bunavel + Drizzle's first steady run had 95 failed requests (0.6%); the
   second had none.
 - **The hand-written build skips an ORM.** The default bunavel build uses hand-written SQL, while
