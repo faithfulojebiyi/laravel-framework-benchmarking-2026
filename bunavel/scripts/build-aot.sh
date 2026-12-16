@@ -91,8 +91,10 @@ fi
 version=$("$aot_bun" --revision) || fail "$aot_bun does not run on this machine"
 
 # A Bun without the compiler ignores AOT and quietly builds a JIT executable; its help lists
-# --aot only when it has the compiler.
-"$aot_bun" build --help 2>/dev/null | grep -Eq '^[[:space:]]+--aot[[:space:]]' ||
+# --aot only when it has the compiler. Colour is off for the check: with FORCE_COLOR (set in some
+# CI and build environments) the help wraps each flag in escape codes and the match fails.
+NO_COLOR=1 FORCE_COLOR=0 "$aot_bun" build --help 2>/dev/null |
+  sed 's/\x1b\[[0-9;]*m//g' | grep -Eq '^[[:space:]]+--aot[[:space:]]' ||
   fail "Bun $version ($aot_bun) has no ahead-of-time compiler (needs 1.4.6-canary.1 or later)"
 
 # 3. Compile. NODE_ENV is fixed at build time in an AOT executable. The error page's CSS is a
