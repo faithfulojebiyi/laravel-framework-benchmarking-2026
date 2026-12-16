@@ -7,20 +7,21 @@ this fork's results, not Laravel's. Laravel's published numbers are in the
 
 ## Summary
 
-Mean of two rounds. Each round ran every app through the `ramp` and `steady` profiles, one after
-another.
+Mean of the runs: two for Laravel Rust, bunavel and bunavel AOT, three for the two Drizzle builds.
+Each run put an app through the `ramp` and `steady` profiles, one app after another.
 
 | App                        |   Peak req/s |    Peak memory | Median / p99 at peak | Median / p99 at 50 req/s |
 | -------------------------- | -----------: | -------------: | -------------------: | -----------------------: |
 | Laravel Rust               |        1,452 |        401 MiB |          53 / 108 ms |              52 / 160 ms |
 | bunavel                    | 1,979 (+36%) | 206 MiB (−49%) |         135 / 306 ms |              52 / 144 ms |
 | bunavel AOT (experimental) | 1,972 (+36%) |  56 MiB (−86%) |          86 / 163 ms |              80 / 205 ms |
-| bunavel + Drizzle ORM      | 1,963 (+35%) | 270 MiB (−33%) |         267 / 477 ms |              58 / 149 ms |
+| bunavel + Drizzle ORM      | 1,960 (+35%) | 279 MiB (−30%) |         282 / 501 ms |              60 / 154 ms |
+| bunavel + Drizzle AOT      | 1,976 (+36%) | 198 MiB (−51%) |         183 / 366 ms |              85 / 211 ms |
 
 - **Peak req/s** is the best 10-second window of the ramp without a failed request, as in the blog
-  post. Every bunavel build peaked in the last 40 seconds of the ramp, within 2% of the profile's
+  post. Every bunavel build peaked in the last 40 seconds of the ramp, within 2.5% of the profile's
   2,000 req/s ceiling, so the profile capped these figures and the builds' limits are at or above
-  them. bunavel AOT had the most CPU left (81–83% peak), bunavel + Drizzle the least (95–97%).
+  them. bunavel AOT had the most CPU left (81–83% peak); the Drizzle builds the least (93–98%).
   Laravel Rust peaked about 14.5 minutes into the ramp and reached 98% CPU; k6 dropped 10–11% of its
   arrivals, against under 1% for each bunavel build.
 - **Latency at peak** is measured at each app's own peak. bunavel's peaks are about 500 req/s higher
@@ -51,6 +52,10 @@ another.
     the difference from the plain build isn't AOT alone.
   - **bunavel + Drizzle:** `CHIRPER_DATA=drizzle`, Drizzle ORM `1.0.0-rc.6` (a release candidate) on
     Bun.SQL, eager-loading authors with the same query counts as Laravel Rust.
+  - **bunavel + Drizzle AOT:** the Drizzle build compiled ahead of time, Bun
+    `1.5.0-canary.1+4635ab248`.
+- **Order:** rounds 1 and 2 ran Laravel Rust, bunavel, bunavel AOT and bunavel + Drizzle in rotating
+  order. The third bunavel + Drizzle run and the three bunavel + Drizzle AOT runs followed.
 - Every bunavel build returns responses byte-identical to Laravel Rust's (the 26
   [laravel-ts](https://github.com/JLarky/laravel-ts) conformance fixtures) and runs the same number
   of queries: 3 per feed page and 2 per chirp.
@@ -72,6 +77,10 @@ count 2 more requests per run, from its setup step.
 | bunavel AOT       |     2 |    1,978.7 |    86.5 / 132.4 / 151.9 ms |  7 of 1,198,744 |      56 MiB |    82.6% |
 | bunavel + Drizzle |     1 |    1,960.4 |   258.4 / 406.0 / 457.5 ms |  9 of 1,190,109 |     286 MiB |    96.5% |
 | bunavel + Drizzle |     2 |    1,965.8 |   275.0 / 442.1 / 497.0 ms |  6 of 1,192,329 |     253 MiB |    94.6% |
+| bunavel + Drizzle |     3 |    1,953.5 |   312.6 / 482.3 / 549.1 ms | 11 of 1,190,982 |     299 MiB |    97.9% |
+| Drizzle AOT       |     1 |    1,987.2 |   169.7 / 311.3 / 355.1 ms |  9 of 1,192,990 |     232 MiB |    96.5% |
+| Drizzle AOT       |     2 |    1,959.0 |   184.6 / 309.5 / 348.5 ms | 13 of 1,195,255 |     184 MiB |    93.4% |
+| Drizzle AOT       |     3 |    1,980.6 |   195.3 / 344.9 / 393.6 ms |  2 of 1,192,477 |     179 MiB |    96.1% |
 
 ### Steady (50 req/s for 5 minutes)
 
@@ -85,26 +94,33 @@ count 2 more requests per run, from its setup step.
 | bunavel AOT       |     2 |         81.6 / 147.7 / 212.1 ms |       80.1 / 112.9 / 149.1 ms |     0 of 15,000 |
 | bunavel + Drizzle |     1 |         56.7 / 115.2 / 154.7 ms |       59.0 / 114.7 / 190.4 ms |    95 of 14,998 |
 | bunavel + Drizzle |     2 |         59.0 / 108.6 / 144.0 ms |       59.6 / 109.2 / 167.3 ms |     0 of 14,998 |
+| bunavel + Drizzle |     3 |         63.2 / 116.9 / 162.9 ms |       65.2 / 116.5 / 164.1 ms |     1 of 14,997 |
+| Drizzle AOT       |     1 |         83.0 / 152.0 / 206.9 ms |       81.4 / 114.6 / 183.4 ms |     0 of 14,997 |
+| Drizzle AOT       |     2 |         85.8 / 160.0 / 215.2 ms |       81.5 / 121.0 / 195.1 ms |     3 of 14,998 |
+| Drizzle AOT       |     3 |         86.1 / 153.7 / 210.1 ms |       83.4 / 112.1 / 169.1 ms |     0 of 14,997 |
 
 The best window is the 10-second window with the most requests and no failure, about 500 requests,
 so its p95 and p99 are noisier than the whole-run figures. Both exclude failed requests.
 
 ## Caveats
 
-- **Two rounds.** Peak throughput varied by about 1% between rounds; latency varied more.
+- **Two or three runs.** Peak throughput varied by about 1.5% between runs of the same app; latency
+  varied more.
 - **Laravel Rust is below the blog's figure.** Laravel's blog post reports 1,774 req/s for Laravel
   Rust; it peaked at 1,444 and 1,460 req/s here, and we haven't explained the difference. The
   percentages above use this fork's runs. Against the blog's 1,774, bunavel's 1,979 would be +12%.
 - **The 2,000 req/s ceiling.** The `ramp` profile stops at 2,000 req/s, so it can't rank the bunavel
   builds against each other on throughput, and the gap to Laravel Rust could be larger than shown.
-- **AOT at light load.** bunavel AOT's median at 50 req/s is roughly 20 to 29 ms higher than the
-  other apps' in both rounds, although it has the lowest latency at peak of the bunavel builds. It
-  looks like placement, not AOT: an earlier AOT steady run on the plain bunavel app and its database
-  had a 50.7 ms median, and locally the AOT executable, the plain build and the plain build on the
-  canary runtime match within about 0.5 ms at light load. The dedicated AOT app's database may sit
-  farther away; each feed request makes 3 sequential queries.
-- **Drizzle failures.** bunavel + Drizzle's first steady run had 95 failed requests (0.6%); the
-  second had none.
+- **AOT at light load.** Both AOT builds' medians at 50 req/s are about 20 to 30 ms higher than the
+  JIT builds', in every run, although at peak each has lower latency than its JIT counterpart.
+  The cause is unknown. It appears on both dedicated AOT apps and with three canary builds, but an
+  earlier AOT run on the plain bunavel app had a 50.7 ms median, and locally the AOT executable and
+  the plain build match within about 0.5 ms at light load.
+- **AOT and the canary.** An earlier AOT build, Bun `1.5.0-canary.1+b0951e1b4`, peaked at 114 and
+  134 MiB in two runs, with higher latency at peak than the `cb9ded06a` build above. AOT results
+  depend on the canary build.
+- **Drizzle failures.** bunavel + Drizzle's first steady run had 95 failed requests (0.6%); its
+  other two had 0 and 1. No other steady run had more than 3.
 - **The hand-written build skips an ORM.** The default bunavel build uses hand-written SQL, while
   Laravel Rust uses its ORM. The Drizzle row is the closer comparison.
 - **CPU at 50 req/s** isn't reported: Cloud's CPU metric lags, so the steady runs' readings include
