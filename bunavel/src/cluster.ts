@@ -39,12 +39,31 @@ export function connectionQuotas(total: number, n: number): number[] {
 }
 
 /**
+ * The command that starts this program again, before its arguments: the executable alone when it
+ * was built with `bun build --compile` (its argv[1] is the embedded `/$bunfs/...` entry, not a
+ * file), else Bun and the entry script. `Bun.isStandaloneExecutable` isn't in bun-types 1.4.5.
+ */
+export function selfCommand(
+  standalone = (Bun as { isStandaloneExecutable?: boolean }).isStandaloneExecutable === true,
+  argv: string[] = process.argv,
+  execPath: string = process.execPath,
+): string[] {
+  if (standalone) return [execPath];
+
+  const entry = argv[1];
+
+  if (!entry) throw new Error('Cannot restart: process.argv has no entry script');
+
+  return [execPath, entry];
+}
+
+/**
  * Runs the server processes until SIGTERM or SIGINT. Resolves false when this process should
  * serve itself instead (one process, or already a child). A child that exits is logged and
  * restarted; a crash loop stops them all. On a signal every child gets SIGTERM, then SIGKILL
  * if it is still running after a grace period.
  */
-export async function superviseCluster(argv: string[]): Promise<boolean> {
+export async function superviseCluster(args: string[]): Promise<boolean> {
   const n = webConcurrency();
 
   if (n === 1 || isClusterChild()) return false;
@@ -53,6 +72,7 @@ export async function superviseCluster(argv: string[]): Promise<boolean> {
     throw new Error('WEB_CONCURRENCY greater than 1 needs Linux (SO_REUSEPORT)');
 
   const quotas = connectionQuotas(maxConnections(), n);
+  const command = selfCommand();
   const children: (Subprocess | undefined)[] = [];
   let stopping = false;
   let exits = 0;
@@ -63,7 +83,7 @@ export async function superviseCluster(argv: string[]): Promise<boolean> {
   const start = (index: number) => {
     if (stopping) return;
 
-    const child = Bun.spawn([process.execPath, ...argv], {
+    const child = Bun.spawn([...command, ...args], {
       env: {
         ...process.env,
         [CHILD]: '1',

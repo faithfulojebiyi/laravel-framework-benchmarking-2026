@@ -64,6 +64,32 @@ Set the application's root directory to `bunavel`. Cloud detects the Bun runtime
 - In production, requests for a host other than `APP_URL`'s (or a subdomain) get 400
   `Bad request.`, `/up` included.
 
+### Ahead-of-time build (experimental)
+
+`scripts/build-aot.sh` builds `dist/chirper`, an executable compiled to machine code with Bun's
+ahead-of-time compiler. The compiler is only in Bun canary builds (1.4.6-canary.1 or later), while
+Cloud runs stable Bun 1.4. The script does the same install with the stable Bun, downloads the
+current canary for the build machine (such as `bun-linux-aarch64`) into a temporary folder, checks
+it has the compiler, compiles with `NODE_ENV=production`, and writes the canary's full revision to
+`dist/aot-bun-version.txt`. The canary isn't shipped and the executable needs no Bun at runtime.
+Same root directory and environment variables; different commands:
+
+| Setting        | Value                            |
+| -------------- | -------------------------------- |
+| Build command  | `sh scripts/build-aot.sh`        |
+| Deploy command | `./dist/chirper migrate --force` |
+| Start command  | `./dist/chirper serve`           |
+
+- **Which Bun**: whatever canary GitHub serves at build time (verified with
+  `1.5.0-canary.1+43496705e`). Quote the full revision from `dist/aot-bun-version.txt` with results.
+- **Pinning**: GitHub replaces the canary's assets in place, so the same URL later gives a different
+  build. To rebuild with one compiler, host a copy of the zip and set `BUN_AOT_ZIP_URL` to it and
+  `BUN_AOT_SHA256` to its checksum (the build fails on a mismatch), or set `BUN_AOT` to a Bun you
+  already have.
+- **Not only AOT vs JIT**: the executable carries the canary's runtime (Bun 1.5), while the regular
+  build runs on Cloud's Bun 1.4. A difference between the two rows mixes the compiler with a newer
+  runtime.
+
 ## Environment
 
 | Variable                                                          | Default                                       | Notes                                                      |

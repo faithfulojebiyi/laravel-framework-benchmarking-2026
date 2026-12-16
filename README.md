@@ -19,6 +19,7 @@ paginated feed and `GET /api/v1/chirps/{id}` for a single chirp.
 | [Rails](rails/) | Ruby with Rails 8.1, Active Record, `mysql2`, and Kaminari for pagination, served by Puma. |
 | [Rocket](rocket/) | Rust with Rocket 0.5 for HTTP and SeaORM for MySQL. |
 | [bunavel](bunavel/) | Bun 1.4 with bunavel 0.1.0 and hand-written SQL on Bun.SQL (no ORM). |
+| [bunavel AOT](bunavel/#ahead-of-time-build-experimental) | The same app compiled to a native executable by Bun's ahead-of-time compiler (experimental): Bun canary as built, see `dist/aot-bun-version.txt`. |
 
 ## Reproduce the HTTP benchmarks
 
@@ -62,6 +63,7 @@ environment settings. The Rust buildpack puts both Rust binaries on `PATH`.
 | `rails` | `bundle install` | `bundle exec bin/rails db:prepare db:seed` | `bundle exec puma -C config/puma.rb` |
 | `rocket` | `cargo build --release --locked --bin chirper-rocket` | `chirper-rocket migrate` | `chirper-rocket serve` |
 | `bunavel` | `bun install --frozen-lockfile --production && bun build src/main.ts --target=bun --outdir=dist` | `bun dist/main.js migrate --force` | `bun dist/main.js serve` |
+| `bunavel` (AOT, experimental) | `sh scripts/build-aot.sh` | `./dist/chirper migrate --force` | `./dist/chirper serve` |
 
 
 For Laravel PHP, select **PHP 8.5** under **General Settings → Runtime**.
@@ -80,7 +82,7 @@ Set the following under **General Settings → Custom environment variables**:
 | Django | `DJANGO_SETTINGS_MODULE=config.settings`, `DEBUG=false`, `CC=gcc` |
 | Rails | `RAILS_ENV=production`, `RACK_ENV=production`, `WEB_CONCURRENCY=0`, `RAILS_MAX_THREADS=3`, and `APP_URL` set to the public HTTPS origin |
 | Rocket | `ROCKET_WORKERS=1`; leave the SeaORM/SQLx connection pool at its default |
-| bunavel | `APP_ENV=production`, `APP_DEBUG=false`, `DB_MAX_CONNECTIONS=20`, and `APP_URL` set to the public HTTPS origin |
+| bunavel (both builds) | `APP_ENV=production`, `APP_DEBUG=false`, `DB_MAX_CONNECTIONS=20`, and `APP_URL` set to the public HTTPS origin |
 
 
 Use the MySQL connection settings Cloud injects when you attach the database.
@@ -93,7 +95,11 @@ native Laravel Go runtime and keep Cloud's generated `APP_KEY` and injected
 MySQL `DATABASE_URL`. The benchmark used Go 1.27.4 on Linux arm64. The binary
 uses Cloud's listen address and port automatically. For bunavel, Cloud detects Bun 1.4
 from `bun.lock`; keep the injected MySQL `DATABASE_URL`. The app listens on
-`$PORT` on every interface, IPv6 included.
+`$PORT` on every interface, IPv6 included. The AOT build downloads the current
+Bun canary (stable Bun has no ahead-of-time compiler) and records its revision
+in `dist/aot-bun-version.txt`; results must quote that full revision. The
+executable runs without Bun, on the canary's newer runtime (Bun 1.5), so the two
+bunavel rows differ by more than the compiler.
 
 Deploy each configured environment and wait for Cloud to mark its deployment
 successful.

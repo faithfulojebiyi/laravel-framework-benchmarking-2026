@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { connectionQuotas } from '../src/cluster';
+import { connectionQuotas, selfCommand } from '../src/cluster';
 import { errorPage, expectsJson } from '../src/http/error-page';
 import { hostOf } from '../src/http/kernel.middleware';
 import { pageNumber, pagePath, paginate } from '../src/chirps/paginator';
@@ -86,4 +86,18 @@ test('connection quotas add up and never drop below one', () => {
   expect(connectionQuotas(20, 4)).toEqual([5, 5, 5, 5]);
   expect(connectionQuotas(10, 4)).toEqual([3, 3, 2, 2]);
   expect(connectionQuotas(2, 4)).toEqual([1, 1, 1, 1]);
+});
+
+describe('selfCommand', () => {
+  test('a compiled executable restarts itself, without its embedded entry', () => {
+    expect(selfCommand(true, ['bun', '/$bunfs/root/main', 'serve'], '/app/chirper')).toEqual([
+      '/app/chirper',
+    ]);
+  });
+
+  test('otherwise Bun runs the entry script again', () => {
+    expect(
+      selfCommand(false, ['/usr/bin/bun', '/app/dist/main.js', 'serve'], '/usr/bin/bun'),
+    ).toEqual(['/usr/bin/bun', '/app/dist/main.js']);
+  });
 });

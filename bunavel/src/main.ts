@@ -17,7 +17,7 @@ function newRequestId(): string {
 }
 
 async function serve(): Promise<void> {
-  if (await superviseCluster(process.argv.slice(1))) return;
+  if (await superviseCluster(process.argv.slice(2))) return;
 
   const config = loadConfig();
   const app = await Bunavel.create(AppModule);
