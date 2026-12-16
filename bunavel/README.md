@@ -12,42 +12,72 @@ app byte for byte, checked with the conformance suite from
 | `GET /api/v1/chirps/{chirp}` | 2: the chirp, then its author                                                   |
 | `GET /up`                    | none: 200, empty body                                                           |
 
-Every query is a prepared statement on the shared `Bun.SQL` pool.
+Every query runs on the shared `Bun.SQL` pool; with the hand-written SQL, each is a prepared
+statement.
+
+## Data layers
+
+`CHIRPER_DATA`, read once at boot, picks how the app reaches MySQL. Routes, middleware, the paginator
+and the JSON are the same either way, and so are the query counts above.
+
+| `CHIRPER_DATA`  | Data layer                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| `sql` (default) | Hand-written SQL on `Bun.SQL`                                                                        |
+| `drizzle`       | Drizzle ORM `1.0.0-rc.6` (a release candidate) through `bunavel/drizzle`, on the same `Bun.SQL` pool |
+
+The two are `src/chirps/sql-chirps.repository.ts` and `src/chirps/drizzle-chirps.repository.ts`
+(Drizzle schema in `src/database/schema.ts`), behind the abstract `ChirpsRepository`.
+
+Drizzle needs 1.0 for its `Bun.SQL` MySQL driver (`drizzle-orm/bun-sql/mysql`); 0.45 only runs
+Postgres on `Bun.SQL`. The repository uses Drizzle's query builder and loads the authors with one
+`where id in (...)`. Drizzle's relational queries (`with: { author: true }`) would instead send one
+statement with a `left join lateral` and `json_object()`, a different query shape from the other
+apps. Drizzle selects named columns rather than `*`, and sends `count(*)` without parameters over
+the text protocol; the other statements are prepared, like the hand-written ones. Both layers are
+in both builds, so one Cloud app switches with the variable and a redeploy. Drizzle loads with
+`import()` only when selected; the default never evaluates it.
 
 ## What is not like-for-like
 
 The SQL statements, query counts, schema (`datetime(6)` timestamps) and JSON bytes match the other
-apps. The work around them does not. The Laravel apps go through an ORM: model hydration, eager
-loading, a framework paginator, a connection lease per statement and diagnostics hooks. This app
-writes its SQL by hand, runs it on the shared pool, and builds the page with a paginator in the
-app. Read its numbers as bunavel's HTTP, DI and middleware stack plus Bun's SQL client, not as an
-ORM comparison.
+apps. With `CHIRPER_DATA=sql`, the work around them does not: the Laravel apps go through an ORM
+(model hydration, eager loading, a framework paginator, a connection lease per statement and
+diagnostics hooks), while this app writes its SQL by hand, runs it on the shared pool, and builds
+the page with a paginator in the app. Read those numbers as bunavel's HTTP, DI and middleware stack
+plus Bun's SQL client. With `CHIRPER_DATA=drizzle`, an ORM builds the queries, maps the rows and
+eager-loads the authors, as in the Laravel apps; the paginator is still the app's own.
 
 ## Vendored framework packages
 
 bunavel is not published to npm, so `packages/` holds the parts of it this app uses, vendored from
 bunavel commit `6a8dfd355bc5673f2b41ce2acab641037b431911` as a Bun workspace:
 
-- `@bunavel/core`, `@bunavel/http`, `@bunavel/sql`, `@bunavel/testing`: sources unchanged.
-- `bunavel`: the umbrella package, cut down to the two entry points the app imports (`bunavel` and
-  `bunavel/sql`) and the four packages above.
+- `@bunavel/core`, `@bunavel/http`, `@bunavel/sql`, `@bunavel/testing`, `@bunavel/drizzle`:
+  sources unchanged. Their manifests list only `src` and `LICENSE` in `files` (the READMEs are left
+  out), and `@bunavel/drizzle`'s also drops its `devDependencies`, which pinned drizzle-orm 0.45 for
+  the monorepo's own tests.
+- `bunavel`: the umbrella package, cut down to the three entry points the app imports (`bunavel`,
+  `bunavel/sql` and `bunavel/drizzle`) and the five packages above.
 
-Each package keeps its MIT `LICENSE`; the package READMEs are left out. The workspace has no
-third-party dependency, so `bun.lock` lists only these packages and the install downloads nothing.
+Each package keeps its MIT `LICENSE`; the package READMEs are left out. The only third-party
+dependency is `drizzle-orm`, pinned to `1.0.0-rc.6`, so the install downloads one package (about
+10 MB).
 
 ## Laravel Cloud
 
 Set the application's root directory to `bunavel`. Cloud detects the Bun runtime from `bun.lock`.
 
-| Setting         | Value                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------------- |
-| Build command   | `bun install --frozen-lockfile --production && bun build src/main.ts --target=bun --outdir=dist`           |
-| Deploy command  | `bun dist/main.js migrate --force`                                                                         |
-| Start command   | `bun dist/main.js serve`                                                                                   |
-| Custom env vars | `APP_ENV=production`, `APP_DEBUG=false`, `DB_MAX_CONNECTIONS=20`, `APP_URL` set to the public HTTPS origin |
+| Setting         | Value                                                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build command   | `bun install --frozen-lockfile --production && bun build src/main.ts --target=bun --splitting --outdir=dist`                                   |
+| Deploy command  | `bun dist/main.js migrate --force`                                                                                                             |
+| Start command   | `bun dist/main.js serve`                                                                                                                       |
+| Custom env vars | `APP_ENV=production`, `APP_DEBUG=false`, `DB_MAX_CONNECTIONS=20`, `APP_URL` set to the public HTTPS origin; `CHIRPER_DATA=drizzle` for Drizzle |
 
-- **Build**: the install only links the workspace packages; `bun build` bundles the app and the
-  framework into `dist/main.js`, so nothing is transpiled when an instance starts or wakes.
+- **Build**: the install links the workspace packages and fetches `drizzle-orm`; `bun build` bundles
+  the app and the framework into `dist/main.js`, so nothing is transpiled when an instance starts or
+  wakes. `--splitting` puts Drizzle in chunks next to it that only `CHIRPER_DATA=drizzle` loads, so
+  the default data layer starts as fast as it did without Drizzle.
 - **Deploy**: creates the schema and seeds 10 authors and 200 chirps, recording each migration in a
   `migrations` table. Running it again prints `Nothing to migrate.`
 - **Start**: listens on `$PORT`. Without `HOST` it binds every interface, IPv4 and IPv6, which
@@ -101,6 +131,7 @@ Same root directory and environment variables; different commands:
 | `PORT`, `HOST`                                                    | `8000`, all interfaces                        |                                                            |
 | `APP_ENV`                                                         | `production`                                  | Outside `local`/`testing`, `Host` must match `APP_URL`     |
 | `APP_URL`                                                         | `http://localhost:$PORT`                      | Host check and the scheme of page links                    |
+| `CHIRPER_DATA`                                                    | `sql`                                         | `sql` or `drizzle`: the data layer, read at boot           |
 | `WEB_CONCURRENCY`                                                 | `1`                                           | Linux only; splits `DB_MAX_CONNECTIONS` between processes  |
 
 ## Run it locally
@@ -109,7 +140,7 @@ Same root directory and environment variables; different commands:
 docker run -d --name chirper-mysql -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -e MYSQL_DATABASE=chirper \
   -p 127.0.0.1:33063:3306 mysql:8.4
 
-bun install --frozen-lockfile --production && bun build src/main.ts --target=bun --outdir=dist
+bun install --frozen-lockfile --production && bun build src/main.ts --target=bun --splitting --outdir=dist
 export DATABASE_URL=mysql://root@127.0.0.1:33063/chirper APP_ENV=production APP_DEBUG=false
 bun dist/main.js migrate --force
 PORT=18003 APP_URL=http://127.0.0.1:18003 DB_MAX_CONNECTIONS=20 bun dist/main.js serve &

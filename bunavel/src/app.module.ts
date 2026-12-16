@@ -1,11 +1,12 @@
 import { Module, type ConfiguresMiddleware, type MiddlewareConsumer } from 'bunavel';
 import { ChirpsModule } from './chirps/chirps.module';
+import { dataLayer } from './config';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { apiCors } from './http/kernel.middleware';
 
 @Module({
-  imports: [DatabaseModule, ChirpsModule],
+  imports: [DatabaseModule, ChirpsModule.register(dataLayer())],
   controllers: [HealthController],
 })
 export class AppModule implements ConfiguresMiddleware {

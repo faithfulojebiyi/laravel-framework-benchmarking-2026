@@ -10,6 +10,21 @@ export interface AppConfig {
   database: SqlOptions;
 }
 
+export const DATA_LAYERS = ['sql', 'drizzle'] as const;
+export type DataLayer = (typeof DATA_LAYERS)[number];
+
+/** CHIRPER_DATA: the hand-written SQL (`sql`, the default) or Drizzle (`drizzle`). */
+export function dataLayer(env: NodeJS.ProcessEnv = process.env): DataLayer {
+  const raw = env.CHIRPER_DATA;
+
+  if (raw === undefined || raw === '') return 'sql';
+
+  if (!(DATA_LAYERS as readonly string[]).includes(raw))
+    throw new Error(`CHIRPER_DATA must be one of ${DATA_LAYERS.join(', ')}`);
+
+  return raw as DataLayer;
+}
+
 /** Pool size when DB_MAX_CONNECTIONS is unset. */
 export const DEFAULT_MAX_CONNECTIONS = 10;
 

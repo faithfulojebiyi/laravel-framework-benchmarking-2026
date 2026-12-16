@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { connectionQuotas, selfCommand } from '../src/cluster';
+import { dataLayer } from '../src/config';
 import { errorPage, expectsJson } from '../src/http/error-page';
 import { hostOf } from '../src/http/kernel.middleware';
 import { pageNumber, pagePath, paginate } from '../src/chirps/paginator';
@@ -99,5 +100,22 @@ describe('selfCommand', () => {
     expect(
       selfCommand(false, ['/usr/bin/bun', '/app/dist/main.js', 'serve'], '/usr/bin/bun'),
     ).toEqual(['/usr/bin/bun', '/app/dist/main.js']);
+  });
+});
+
+describe('dataLayer', () => {
+  test('defaults to the hand-written SQL', () => {
+    expect(dataLayer({})).toBe('sql');
+    expect(dataLayer({ CHIRPER_DATA: '' })).toBe('sql');
+  });
+
+  test('picks Drizzle', () => {
+    expect(dataLayer({ CHIRPER_DATA: 'drizzle' })).toBe('drizzle');
+  });
+
+  test('refuses anything else', () => {
+    expect(() => dataLayer({ CHIRPER_DATA: 'prisma' })).toThrow(
+      'CHIRPER_DATA must be one of sql, drizzle',
+    );
   });
 });

@@ -1,0 +1,50 @@
+{
+  "name": "@bunavel/drizzle",
+  "version": "0.1.0",
+  "description": "DrizzleModule for bunavel on Bun's drivers (Bun.sql for Postgres, bun:sqlite; MySQL and Bun.sql SQLite with drizzle-orm v1): forRoot/forRootAsync, named databases, a shared @bunavel/sql pool, @Transactional() with AsyncLocalStorage and outbox writes in a Drizzle transaction.",
+  "keywords": [
+    "bun",
+    "bunavel",
+    "drizzle",
+    "drizzle-orm",
+    "orm",
+    "sql",
+    "database",
+    "transactions"
+  ],
+  "homepage": "https://github.com/faithfulojebiyi/bunavel#readme",
+  "bugs": {
+    "url": "https://github.com/faithfulojebiyi/bunavel/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/faithfulojebiyi/bunavel.git",
+    "directory": "packages/drizzle"
+  },
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "src",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./pg": "./src/pg.ts"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@bunavel/core": "workspace:^",
+    "@bunavel/sql": "workspace:^",
+    "drizzle-orm": ">=0.45.0"
+  },
+  "peerDependenciesMeta": {
+    "drizzle-orm": {
+      "optional": true
+    }
+  }
+}

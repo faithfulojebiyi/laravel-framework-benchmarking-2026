@@ -1,6 +1,3 @@
-import { Injectable, inject } from 'bunavel';
-import { Sql } from 'bunavel/sql';
-
 export interface AuthorRow {
   id: number;
   username: string;
@@ -17,34 +14,17 @@ export interface ChirpRow {
 }
 
 /**
- * The chirper queries, the same statements the other ports run. Every parameterized query is a
- * prepared statement on its connection.
+ * The chirper's data layer. The app picks one implementation at boot with CHIRPER_DATA: the
+ * hand-written SQL (`SqlChirpsRepository`, the default) or Drizzle (`DrizzleChirpsRepository`).
  */
-@Injectable()
-export class ChirpsRepository {
-  private readonly sql = inject(Sql);
-
-  async count(): Promise<number> {
-    const [row] = await this.sql<{ aggregate: number }[]>`
-      select count(*) as aggregate from chirps`;
-
-    return Number(row?.aggregate ?? 0);
-  }
+export abstract class ChirpsRepository {
+  abstract count(): Promise<number>;
 
   /** One page, newest first. */
-  page(limit: number, offset: number): Promise<ChirpRow[]> {
-    return this.sql<ChirpRow[]>`
-      select * from chirps order by id desc limit ${limit} offset ${offset}`;
-  }
+  abstract page(limit: number, offset: number): Promise<ChirpRow[]>;
 
-  async find(id: number): Promise<ChirpRow | undefined> {
-    const [row] = await this.sql<ChirpRow[]>`select * from chirps where id = ${id} limit 1`;
-
-    return row;
-  }
+  abstract find(id: number): Promise<ChirpRow | undefined>;
 
   /** The authors of some chirps, in one query. */
-  authors(ids: number[]): Promise<AuthorRow[]> {
-    return this.sql<AuthorRow[]>`select * from authors where authors.id in ${this.sql(ids)}`;
-  }
+  abstract authors(ids: number[]): Promise<AuthorRow[]>;
 }

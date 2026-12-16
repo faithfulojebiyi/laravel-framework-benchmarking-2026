@@ -19,6 +19,7 @@ paginated feed and `GET /api/v1/chirps/{id}` for a single chirp.
 | [Rails](rails/) | Ruby with Rails 8.1, Active Record, `mysql2`, and Kaminari for pagination, served by Puma. |
 | [Rocket](rocket/) | Rust with Rocket 0.5 for HTTP and SeaORM for MySQL. |
 | [bunavel](bunavel/) | Bun 1.4 with bunavel 0.1.0 and hand-written SQL on Bun.SQL (no ORM). |
+| [bunavel + Drizzle](bunavel/#data-layers) | Bun 1.4 with bunavel 0.1.0 and Drizzle ORM 1.0.0-rc.6 (a release candidate) on Bun.SQL MySQL: the same app with `CHIRPER_DATA=drizzle`. |
 | [bunavel AOT](bunavel/#ahead-of-time-build-experimental) | The same app compiled to a native executable by Bun's ahead-of-time compiler (experimental): Bun canary as built, see `dist/aot-bun-version.txt`. |
 
 ## Reproduce the HTTP benchmarks
@@ -62,7 +63,7 @@ environment settings. The Rust buildpack puts both Rust binaries on `PATH`.
 | `django-drf` | `python manage.py collectstatic --noinput` | `python manage.py migrate --noinput` | `gunicorn config.wsgi:application --bind "[::]:$PORT" --workers 2 --worker-class sync --threads 1 --access-logfile - --error-logfile -` |
 | `rails` | `bundle install` | `bundle exec bin/rails db:prepare db:seed` | `bundle exec puma -C config/puma.rb` |
 | `rocket` | `cargo build --release --locked --bin chirper-rocket` | `chirper-rocket migrate` | `chirper-rocket serve` |
-| `bunavel` | `bun install --frozen-lockfile --production && bun build src/main.ts --target=bun --outdir=dist` | `bun dist/main.js migrate --force` | `bun dist/main.js serve` |
+| `bunavel` | `bun install --frozen-lockfile --production && bun build src/main.ts --target=bun --splitting --outdir=dist` | `bun dist/main.js migrate --force` | `bun dist/main.js serve` |
 | `bunavel` (AOT, experimental) | `sh scripts/build-aot.sh` | `./dist/chirper migrate --force` | `./dist/chirper serve` |
 
 
@@ -82,7 +83,7 @@ Set the following under **General Settings → Custom environment variables**:
 | Django | `DJANGO_SETTINGS_MODULE=config.settings`, `DEBUG=false`, `CC=gcc` |
 | Rails | `RAILS_ENV=production`, `RACK_ENV=production`, `WEB_CONCURRENCY=0`, `RAILS_MAX_THREADS=3`, and `APP_URL` set to the public HTTPS origin |
 | Rocket | `ROCKET_WORKERS=1`; leave the SeaORM/SQLx connection pool at its default |
-| bunavel (both builds) | `APP_ENV=production`, `APP_DEBUG=false`, `DB_MAX_CONNECTIONS=20`, and `APP_URL` set to the public HTTPS origin |
+| bunavel (both builds) | `APP_ENV=production`, `APP_DEBUG=false`, `DB_MAX_CONNECTIONS=20`, and `APP_URL` set to the public HTTPS origin; add `CHIRPER_DATA=drizzle` for bunavel + Drizzle |
 
 
 Use the MySQL connection settings Cloud injects when you attach the database.
@@ -99,7 +100,9 @@ from `bun.lock`; keep the injected MySQL `DATABASE_URL`. The app listens on
 Bun canary (stable Bun has no ahead-of-time compiler) and records its revision
 in `dist/aot-bun-version.txt`; results must quote that full revision. The
 executable runs without Bun, on the canary's newer runtime (Bun 1.5), so the two
-bunavel rows differ by more than the compiler.
+bunavel rows differ by more than the compiler. `CHIRPER_DATA=drizzle` switches
+either build to Drizzle ORM (same app and routes, same query counts and
+shapes); leave it unset for the hand-written SQL.
 
 Deploy each configured environment and wait for Cloud to mark its deployment
 successful.
