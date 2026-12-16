@@ -37,10 +37,14 @@
   "publishConfig": {
     "access": "public"
   },
+  "devDependencies": {
+    "@bunavel/core": "workspace:*",
+    "@bunavel/sql": "workspace:*"
+  },
   "peerDependencies": {
     "@bunavel/core": "workspace:^",
     "@bunavel/sql": "workspace:^",
-    "drizzle-orm": ">=0.45.0"
+    "drizzle-orm": "^0.45.0 || >=1.0.0-rc.0 <2.0.0"
   },
   "peerDependenciesMeta": {
     "drizzle-orm": {

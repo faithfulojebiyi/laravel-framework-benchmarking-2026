@@ -15,6 +15,11 @@ app byte for byte, checked with the conformance suite from
 Every query runs on the shared `Bun.SQL` pool; with the hand-written SQL, each is a prepared
 statement.
 
+Requests no route matches get bunavel's own 404 and 405, rendered by the app's error filter like any
+other error. The filter rewrites the 405's `Allow` (`GET, HEAD, OPTIONS`) to the reference app's
+`GET,HEAD`, which the fixtures check byte for byte. A plain `OPTIONS` (not a CORS preflight) gets
+bunavel's 204 with `Allow`, where the reference app answers 200; no fixture or benchmark sends one.
+
 ## Data layers
 
 `CHIRPER_DATA`, read once at boot, picks how the app reaches MySQL. Routes, middleware, the paginator
@@ -50,12 +55,11 @@ eager-loads the authors, as in the Laravel apps; the paginator is still the app'
 ## Vendored framework packages
 
 bunavel is not published to npm, so `packages/` holds the parts of it this app uses, vendored from
-bunavel commit `6a8dfd355bc5673f2b41ce2acab641037b431911` as a Bun workspace:
+bunavel commit `8fe59c6ff6afe76e68b14ceb16f7e6924b871d6d` as a Bun workspace:
 
 - `@bunavel/core`, `@bunavel/http`, `@bunavel/sql`, `@bunavel/testing`, `@bunavel/drizzle`:
-  sources unchanged. Their manifests list only `src` and `LICENSE` in `files` (the READMEs are left
-  out), and `@bunavel/drizzle`'s also drops its `devDependencies`, which pinned drizzle-orm 0.45 for
-  the monorepo's own tests.
+  sources and manifests unchanged, except that the manifests list only `src` and `LICENSE` in
+  `files` (the READMEs are left out).
 - `bunavel`: the umbrella package, cut down to the three entry points the app imports (`bunavel`,
   `bunavel/sql` and `bunavel/drizzle`) and the five packages above.
 
@@ -122,17 +126,17 @@ Same root directory and environment variables; different commands:
 
 ## Environment
 
-| Variable                                                          | Default                                       | Notes                                                      |
-| ----------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------- |
-| `DATABASE_URL`                                                    |                                               | `mysql://user:pass@host:3306/db`; else `DB_*`              |
-| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | `127.0.0.1`, `3306`, `chirper`, `root`, empty |                                                            |
-| `DB_MAX_CONNECTIONS`                                              | `10`                                          | Pool size                                                  |
-| `DB_SSL_MODE`                                                     | `prefer`                                      | `disable`, `prefer`, `require`, `verify-ca`, `verify-full` |
-| `PORT`, `HOST`                                                    | `8000`, all interfaces                        |                                                            |
-| `APP_ENV`                                                         | `production`                                  | Outside `local`/`testing`, `Host` must match `APP_URL`     |
-| `APP_URL`                                                         | `http://localhost:$PORT`                      | Host check and the scheme of page links                    |
-| `CHIRPER_DATA`                                                    | `sql`                                         | `sql` or `drizzle`: the data layer, read at boot           |
-| `WEB_CONCURRENCY`                                                 | `1`                                           | Linux only; splits `DB_MAX_CONNECTIONS` between processes  |
+| Variable                                                          | Default                                       | Notes                                                          |
+| ----------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------- |
+| `DATABASE_URL`                                                    |                                               | `mysql://user:pass@host:3306/db`; else `DB_*`                  |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | `127.0.0.1`, `3306`, `chirper`, `root`, empty |                                                                |
+| `DB_MAX_CONNECTIONS`                                              | `10`                                          | Pool size                                                      |
+| `DB_SSL_MODE`                                                     | `prefer`                                      | `disable`, `prefer`, `require`, `verify-ca`, `verify-full`     |
+| `PORT`, `HOST`                                                    | `8000`, all interfaces                        |                                                                |
+| `APP_ENV`                                                         | `production`                                  | Outside `local`/`testing`, `Host` must match `APP_URL`         |
+| `APP_URL`                                                         | `http://localhost:$PORT`                      | Host check and the scheme of page links                        |
+| `CHIRPER_DATA`                                                    | `sql`                                         | `sql` or `drizzle`: the data layer, read at boot               |
+| `WEB_CONCURRENCY`                                                 | `1`                                           | Processes, splitting `DB_MAX_CONNECTIONS`; Linux balances them |
 
 ## Run it locally
 
@@ -150,4 +154,4 @@ bun /tmp/laravel-ts/conformance/run.ts http://127.0.0.1:18003   # Summary: 26/26
 ```
 
 `bun src/main.ts serve` runs the sources without the build step. `bun test` runs the unit tests
-(paginator, error pages, connection quotas).
+(paginator, error pages, `Allow`, pool size, data layer).
