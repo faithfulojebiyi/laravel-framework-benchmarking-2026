@@ -1,0 +1,69 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "chirper-bunavel",
+      "dependencies": {
+        "bunavel": "workspace:*",
+      },
+    },
+    "packages/bunavel": {
+      "name": "bunavel",
+      "version": "0.1.0",
+      "dependencies": {
+        "@bunavel/core": "workspace:*",
+        "@bunavel/http": "workspace:*",
+        "@bunavel/sql": "workspace:*",
+        "@bunavel/testing": "workspace:*",
+      },
+    },
+    "packages/core": {
+      "name": "@bunavel/core",
+      "version": "0.1.0",
+    },
+    "packages/http": {
+      "name": "@bunavel/http",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@bunavel/core": "workspace:*",
+      },
+      "peerDependencies": {
+        "@bunavel/core": "workspace:^",
+      },
+    },
+    "packages/sql": {
+      "name": "@bunavel/sql",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@bunavel/core": "workspace:*",
+      },
+      "peerDependencies": {
+        "@bunavel/core": "workspace:^",
+      },
+    },
+    "packages/testing": {
+      "name": "@bunavel/testing",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@bunavel/core": "workspace:*",
+        "@bunavel/http": "workspace:*",
+      },
+      "peerDependencies": {
+        "@bunavel/core": "workspace:^",
+        "@bunavel/http": "workspace:^",
+      },
+    },
+  },
+  "packages": {
+    "@bunavel/core": ["@bunavel/core@workspace:packages/core"],
+
+    "@bunavel/http": ["@bunavel/http@workspace:packages/http"],
+
+    "@bunavel/sql": ["@bunavel/sql@workspace:packages/sql"],
+
+    "@bunavel/testing": ["@bunavel/testing@workspace:packages/testing"],
+
+    "bunavel": ["bunavel@workspace:packages/bunavel"],
+  }
+}

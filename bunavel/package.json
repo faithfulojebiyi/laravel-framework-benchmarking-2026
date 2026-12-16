@@ -1,0 +1,21 @@
+{
+  "name": "chirper-bunavel",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "scripts": {
+    "build": "bun build src/main.ts --target=bun --outdir=dist",
+    "start": "bun dist/main.js serve",
+    "migrate": "bun dist/main.js migrate --force",
+    "dev": "bun src/main.ts serve",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "bunavel": "workspace:*"
+  }
+}

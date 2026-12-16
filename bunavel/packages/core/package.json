@@ -1,0 +1,39 @@
+{
+  "name": "@bunavel/core",
+  "version": "0.1.0",
+  "description": "DI container, modules and metadata for bunavel.",
+  "keywords": [
+    "bun",
+    "bunavel",
+    "dependency-injection",
+    "di",
+    "ioc",
+    "modules",
+    "decorators"
+  ],
+  "homepage": "https://github.com/faithfulojebiyi/bunavel#readme",
+  "bugs": {
+    "url": "https://github.com/faithfulojebiyi/bunavel/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/faithfulojebiyi/bunavel.git",
+    "directory": "packages/core"
+  },
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "src",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./internal": "./src/internal.ts"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

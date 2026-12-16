@@ -1,0 +1,30 @@
+{
+  "name": "bunavel",
+  "version": "0.1.0",
+  "description": "A decorator, module and DI framework built on Bun primitives.",
+  "homepage": "https://github.com/faithfulojebiyi/bunavel#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/faithfulojebiyi/bunavel.git",
+    "directory": "packages/bunavel"
+  },
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "src",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./sql": "./src/sql.ts"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "dependencies": {
+    "@bunavel/core": "workspace:*",
+    "@bunavel/http": "workspace:*",
+    "@bunavel/sql": "workspace:*",
+    "@bunavel/testing": "workspace:*"
+  }
+}

@@ -2,7 +2,9 @@
 
 See the original [blog post](https://laravel.com/blog/laravel-rust-benchmark).
 
-Seven implementations of the same small JSON API, built for the Laravel Cloud
+This fork adds a [bunavel](bunavel/) implementation. It is not part of the blog post's results.
+
+Eight implementations of the same small JSON API, built for the Laravel Cloud
 framework benchmarks. Each uses MySQL and exposes `GET /api/v1/chirps` for a
 paginated feed and `GET /api/v1/chirps/{id}` for a single chirp.
 
@@ -16,6 +18,7 @@ paginated feed and `GET /api/v1/chirps/{id}` for a single chirp.
 | [Django](django-drf/) | Python with Django 5.2, Django REST Framework, and `mysqlclient`, served by Gunicorn. |
 | [Rails](rails/) | Ruby with Rails 8.1, Active Record, `mysql2`, and Kaminari for pagination, served by Puma. |
 | [Rocket](rocket/) | Rust with Rocket 0.5 for HTTP and SeaORM for MySQL. |
+| [bunavel](bunavel/) | Bun 1.4 with bunavel 0.1.0 and hand-written SQL on Bun.SQL (no ORM). |
 
 ## Reproduce the HTTP benchmarks
 
@@ -58,6 +61,7 @@ environment settings. The Rust buildpack puts both Rust binaries on `PATH`.
 | `django-drf` | `python manage.py collectstatic --noinput` | `python manage.py migrate --noinput` | `gunicorn config.wsgi:application --bind "[::]:$PORT" --workers 2 --worker-class sync --threads 1 --access-logfile - --error-logfile -` |
 | `rails` | `bundle install` | `bundle exec bin/rails db:prepare db:seed` | `bundle exec puma -C config/puma.rb` |
 | `rocket` | `cargo build --release --locked --bin chirper-rocket` | `chirper-rocket migrate` | `chirper-rocket serve` |
+| `bunavel` | `bun install --frozen-lockfile --production && bun build src/main.ts --target=bun --outdir=dist` | `bun dist/main.js migrate --force` | `bun dist/main.js serve` |
 
 
 For Laravel PHP, select **PHP 8.5** under **General Settings → Runtime**.
@@ -76,6 +80,7 @@ Set the following under **General Settings → Custom environment variables**:
 | Django | `DJANGO_SETTINGS_MODULE=config.settings`, `DEBUG=false`, `CC=gcc` |
 | Rails | `RAILS_ENV=production`, `RACK_ENV=production`, `WEB_CONCURRENCY=0`, `RAILS_MAX_THREADS=3`, and `APP_URL` set to the public HTTPS origin |
 | Rocket | `ROCKET_WORKERS=1`; leave the SeaORM/SQLx connection pool at its default |
+| bunavel | `APP_ENV=production`, `APP_DEBUG=false`, `DB_MAX_CONNECTIONS=20`, and `APP_URL` set to the public HTTPS origin |
 
 
 Use the MySQL connection settings Cloud injects when you attach the database.
@@ -86,7 +91,9 @@ Rails. For Laravel Rust, generate a key once with
 Set `APP_URL` to the app's public HTTPS origin. For Laravel Go, select the
 native Laravel Go runtime and keep Cloud's generated `APP_KEY` and injected
 MySQL `DATABASE_URL`. The benchmark used Go 1.27.4 on Linux arm64. The binary
-uses Cloud's listen address and port automatically.
+uses Cloud's listen address and port automatically. For bunavel, Cloud detects Bun 1.4
+from `bun.lock`; keep the injected MySQL `DATABASE_URL`. The app listens on
+`$PORT` on every interface, IPv6 included.
 
 Deploy each configured environment and wait for Cloud to mark its deployment
 successful.

@@ -1,0 +1,44 @@
+{
+  "name": "@bunavel/sql",
+  "version": "0.1.0",
+  "description": "SqlModule on Bun's native SQL client.",
+  "keywords": [
+    "bun",
+    "bunavel",
+    "sql",
+    "postgres",
+    "mysql",
+    "sqlite",
+    "database"
+  ],
+  "homepage": "https://github.com/faithfulojebiyi/bunavel#readme",
+  "bugs": {
+    "url": "https://github.com/faithfulojebiyi/bunavel/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/faithfulojebiyi/bunavel.git",
+    "directory": "packages/sql"
+  },
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "src",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@bunavel/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@bunavel/core": "workspace:^"
+  }
+}
