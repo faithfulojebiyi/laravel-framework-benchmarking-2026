@@ -2,7 +2,8 @@
 
 See the original [blog post](https://laravel.com/blog/laravel-rust-benchmark).
 
-This fork adds a [bunavel](bunavel/) implementation. It is not part of the blog post's results.
+This fork adds a [bunavel](bunavel/) implementation. It is not part of the blog post's results. This fork's own results
+for bunavel against Laravel Rust are in [RESULTS.md](RESULTS.md).
 
 Eight implementations of the same small JSON API, built for the Laravel Cloud
 framework benchmarks. Each uses MySQL and exposes `GET /api/v1/chirps` for a
