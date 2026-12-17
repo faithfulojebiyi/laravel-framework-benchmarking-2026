@@ -32,6 +32,23 @@ two separate runs per app. It replaces Cloud's container metric, which the first
   error ended our wait for its ramp early, so its steady run overlapped the ramp. bunavel + Drizzle
   AOT wasn't re-run.
 
+### Peak req/s across all runs
+
+Every bunavel build hit the ramp's 2,000 req/s ceiling, so single runs of the bunavel builds differ
+only by noise: bunavel + Drizzle was the lowest bunavel build in the first runs and the highest in
+the last round. The bunavel blog post and site quote the mean of every run of each app, across
+both rounds and including the first runs below:
+
+| App                        | Runs | Mean peak req/s | vs Laravel Rust |
+| -------------------------- | ---: | --------------: | --------------: |
+| Laravel Rust               |    3 |           1,455 |               — |
+| bunavel                    |    3 |           1,978 |            +36% |
+| bunavel AOT (experimental) |    4 |           1,970 |            +35% |
+| bunavel + Drizzle ORM      |    4 |           1,965 |            +35% |
+
+The ORM's cost shows at peak instead: in the last round, bunavel + Drizzle ran at 95% CPU with a
+252 ms median, against 93% and 157 ms for bunavel and 89–90% and 125–131 ms for bunavel AOT.
+
 ### Throughput held after the fixes
 
 Every app peaked within 1.1% of its first-run mean:
