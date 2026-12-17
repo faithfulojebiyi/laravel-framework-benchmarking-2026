@@ -2,7 +2,7 @@ import http from 'k6/http';
 import { check } from 'k6';
 import exec from 'k6/execution';
 
-// The two workloads used in the blog, run with k6 v2.3.0.
+// The two workloads used in the blog (ramp, steady), plus this fork's ramp6k, run with k6 v2.3.0.
 // Run from the repository root against your own seeded Chirper deployment:
 // k6 run -e BASE_URL=https://your-app.example -e PROFILE=ramp --out json=ramp.json.gz k6/benchmark.js
 // k6 run -e BASE_URL=https://your-app.example -e PROFILE=steady --out json=steady.json.gz k6/benchmark.js
@@ -20,12 +20,15 @@ if (!base || !/^https?:\/\/[^/?#@]+$/.test(base)) {
 const profiles = {
   ramp: { startRps: 1, endRps: 2000, duration: '20m' },
   steady: { startRps: 50, endRps: 50, duration: '5m' },
+  // Not part of the blog: the same ramp to three times the rate, with three
+  // times the VUs, for apps that already reach the 2,000 req/s ceiling.
+  ramp6k: { startRps: 1, endRps: 6000, duration: '20m', vuScale: 3 },
 };
 const profile = __ENV.PROFILE;
-if (profile !== 'ramp' && profile !== 'steady') {
-  throw new Error('Set PROFILE to ramp or steady');
+if (!Object.hasOwn(profiles, profile)) {
+  throw new Error('Set PROFILE to ramp, steady or ramp6k');
 }
-const { startRps, endRps, duration } = profiles[profile];
+const { startRps, endRps, duration, vuScale = 1 } = profiles[profile];
 const timeout = '5s';
 
 function scenario(operation, share, fn) {
@@ -36,9 +39,9 @@ function scenario(operation, share, fn) {
     timeUnit: '100s',
     startRate: startRps * share,
     stages: [{ duration, target: endRps * share }],
-    // Split the run's 200 preallocated and 1,500 maximum VUs by traffic share.
-    preAllocatedVUs: (200 * share) / 100,
-    maxVUs: (1500 * share) / 100,
+    // Split the run's 200 preallocated and 1,500 maximum VUs (times vuScale) by traffic share.
+    preAllocatedVUs: (200 * vuScale * share) / 100,
+    maxVUs: (1500 * vuScale * share) / 100,
     gracefulStop: timeout,
     tags: { phase: 'load', operation },
   };

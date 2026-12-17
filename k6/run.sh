@@ -2,7 +2,7 @@
 set -eu
 
 if [ "$#" -lt 2 ]; then
-  printf 'Usage: %s <https-origin> <ramp|steady> [k6 run flags...]\n' "$0" >&2
+  printf 'Usage: %s <https-origin> <ramp|steady|ramp6k> [k6 run flags...]\n' "$0" >&2
   exit 2
 fi
 
@@ -14,7 +14,7 @@ case "$base_url" in
   *) printf 'Use the benchmark app’s HTTPS origin.\n' >&2; exit 2 ;;
 esac
 case "$profile" in
-  ramp|steady) ;;
+  ramp|steady|ramp6k) ;;
   *) printf 'Unknown benchmark profile: %s\n' "$profile" >&2; exit 2 ;;
 esac
 

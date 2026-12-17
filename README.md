@@ -2,11 +2,11 @@
 
 See the original [blog post](https://laravel.com/blog/laravel-rust-benchmark).
 
-This fork adds a [bunavel](bunavel/) implementation. It is not part of the blog post's results. This fork's own results
+This fork adds [bunavel](bunavel/) and [Gin](gin-go/) implementations. Neither is part of the blog post's results. This fork's own results
 for bunavel against Laravel Rust are in [RESULTS.md](RESULTS.md).
 
-Eight implementations of the same small JSON API, built for the Laravel Cloud
-framework benchmarks. Each uses MySQL and exposes `GET /api/v1/chirps` for a
+The same small JSON API, implemented eight ways for the Laravel Cloud
+framework benchmarks, plus this fork's additions. Each uses MySQL and exposes `GET /api/v1/chirps` for a
 paginated feed and `GET /api/v1/chirps/{id}` for a single chirp.
 
 
@@ -16,6 +16,7 @@ paginated feed and `GET /api/v1/chirps/{id}` for a single chirp.
 | [Laravel PHP](laravel-php/) | Laravel 13 with Eloquent, served by Octane on FrankenPHP. |
 | [Laravel Go](laravel-go/) | Go 1.27.4 with Laravel Go 0.1.1 and its built-in MySQL support. |
 | [Beego](beego-go/) | Go with Beego 2, Beego ORM, and `go-sql-driver/mysql`. |
+| [Gin](gin-go/) | Go with Gin 1.12 and hand-written SQL on `database/sql` with `go-sql-driver/mysql` (no ORM). Added by this fork. |
 | [Django](django-drf/) | Python with Django 5.2, Django REST Framework, and `mysqlclient`, served by Gunicorn. |
 | [Rails](rails/) | Ruby with Rails 8.1, Active Record, `mysql2`, and Kaminari for pagination, served by Puma. |
 | [Rocket](rocket/) | Rust with Rocket 0.5 for HTTP and SeaORM for MySQL. |
@@ -61,6 +62,7 @@ environment settings. The Rust buildpack puts both Rust binaries on `PATH`.
 | `laravel-php` | `composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction && php artisan config:cache && php artisan route:cache` | `php artisan migrate --force` | No custom start command |
 | `laravel-go` | `CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o app .` | `./app migrate --force` | `./app` |
 | `beego-go` | `sh scripts/cloud-build.sh` | `sh scripts/cloud-migrate.sh` | `./app` |
+| `gin-go` | `CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o app .` | `./app migrate --force` | `./app` |
 | `django-drf` | `python manage.py collectstatic --noinput` | `python manage.py migrate --noinput` | `gunicorn config.wsgi:application --bind "[::]:$PORT" --workers 2 --worker-class sync --threads 1 --access-logfile - --error-logfile -` |
 | `rails` | `bundle install` | `bundle exec bin/rails db:prepare db:seed` | `bundle exec puma -C config/puma.rb` |
 | `rocket` | `cargo build --release --locked --bin chirper-rocket` | `chirper-rocket migrate` | `chirper-rocket serve` |
@@ -81,6 +83,7 @@ Set the following under **General Settings → Custom environment variables**:
 | Laravel PHP | `APP_ENV=production`, `APP_DEBUG=false`, `DB_CONNECTION=mysql`, `LOG_CHANNEL=stderr`, `LOG_LEVEL=warning`, `OCTANE_SERVER=frankenphp`, `OCTANE_WORKERS=4`, `BENCHMARK_CPU_PROFILE=false` |
 | Laravel Go | `APP_ENV=production`, `APP_DEBUG=false`, `DB_MAX_CONNECTIONS=40`; leave `GOMAXPROCS`, `GOGC`, and `GOMEMLIMIT` unset |
 | Beego | `GO_FULL_IMAGE=true` (Bee needs Go at deploy time), `DB_MAX_CONNECTIONS=10`, `GOGC=100` |
+| Gin | `DB_MAX_CONNECTIONS=20` (the pool bunavel and Laravel Rust use, since this fork compares Gin with them; Beego uses 10); leave `GOMAXPROCS`, `GOGC`, and `GOMEMLIMIT` unset |
 | Django | `DJANGO_SETTINGS_MODULE=config.settings`, `DEBUG=false`, `CC=gcc` |
 | Rails | `RAILS_ENV=production`, `RACK_ENV=production`, `WEB_CONCURRENCY=0`, `RAILS_MAX_THREADS=3`, and `APP_URL` set to the public HTTPS origin |
 | Rocket | `ROCKET_WORKERS=1`; leave the SeaORM/SQLx connection pool at its default |
@@ -149,6 +152,12 @@ linearly from **1 to 2,000 RPS over 20 minutes**; `steady` holds **50 RPS for
 request timeouts. Each iteration sends one GET. The request mix is 50% latest
 feed, 20% next page, 10% previous page, and 20% detail reads.
 
+This fork adds a third profile that is not part of the blog: `ramp6k` runs the
+same ramp from **1 to 6,000 RPS over 20 minutes** with 600 preallocated VUs and
+a 4,500-VU cap, for apps that already reach the 2,000 RPS ceiling. Check the
+generator's CPU and `dropped_iterations` before trusting a `ramp6k` peak: one
+2 vCPU generator may saturate before the app does.
+
 [k6-release]: https://github.com/grafana/k6/releases/tag/v2.3.0
 
 [one-off]: https://laravel.com/cloud/docs/environments#one-off-commands
@@ -156,6 +165,7 @@ feed, 20% next page, 10% previous page, and 20% detail reads.
 ```sh
 sh public/runtime/.private/run.sh https://your-benchmark-app.example ramp
 sh public/runtime/.private/run.sh https://your-benchmark-app.example steady
+sh public/runtime/.private/run.sh https://your-benchmark-app.example ramp6k  # this fork only
 ```
 
 ### 4. Export each run
