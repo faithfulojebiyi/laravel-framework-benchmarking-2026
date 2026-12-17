@@ -5,6 +5,104 @@ following this repository's [reproduction steps](README.md#reproduce-the-http-be
 this fork's results, not Laravel's. Laravel's published numbers are in the
 [blog post](https://laravel.com/blog/laravel-rust-benchmark).
 
+## Update: the last round and memory
+
+After the runs below, we fixed the gaps the port found in bunavel, removed the app's workarounds
+(`6e4bd5f`, bunavel `8fe59c6`) and ran a last round of Laravel Rust, bunavel and bunavel AOT. We
+then measured memory inside each app's container, twice per app, to find out what Cloud's memory
+metric counts. The sections after this one are the first runs, unchanged.
+
+### Summary of the last round
+
+Peak memory here is the app process's own peak memory, measured inside the container, the mean of
+two separate runs per app. It replaces Cloud's container metric, which the first runs used (see
+[Memory](#memory)).
+
+| App                        |   Peak req/s |   Peak memory | Median / p99 at peak | Median / p99 at 50 req/s |
+| -------------------------- | -----------: | ------------: | -------------------: | -----------------------: |
+| Laravel Rust               |        1,460 |       183 MiB |          59 / 116 ms |              58 / 158 ms |
+| bunavel                    | 1,976 (+35%) | 97 MiB (−47%) |         157 / 330 ms |              57 / 202 ms |
+| bunavel AOT (experimental) | 1,969 (+35%) | 61 MiB (−67%) |         128 / 285 ms |              86 / 208 ms |
+
+- bunavel AOT's throughput and latency are the mean of two runs; Laravel Rust's and bunavel's are
+  one run each. Both bunavel builds peaked in the last 20 seconds of the ramp, within 2% of the
+  2,000 req/s ceiling. Laravel Rust peaked about 14.5 minutes into the ramp, at 98% CPU.
+- The Drizzle builds weren't re-run. A bunavel + Drizzle run was started, but a client error ended
+  our wait for its ramp early, so its steady run overlapped the ramp, and we discarded both.
+
+### Throughput held after the fixes
+
+Every app peaked within 0.6% of its first-run mean:
+
+| App          | First runs (mean of 2) | Last round |
+| ------------ | ---------------------: | ---------: |
+| Laravel Rust |                  1,452 |      1,460 |
+| bunavel      |                  1,979 |      1,976 |
+| bunavel AOT  |                  1,972 |      1,969 |
+
+### Memory
+
+In the last round, Cloud's container metric gave bunavel AOT 122 and 143 MiB, against 55 and 56 MiB
+in the first runs, and Laravel Rust 396 MiB, against 179 MB in Laravel's blog post. To find out why,
+we ran a sampler inside each app's container during a ramp, twice per app. Every 10 seconds it
+recorded the container's memory, the nginx process Laravel Cloud runs inside every app container in
+front of the app, and the app process's peak resident memory (`VmHWM`, the kernel's high-water
+mark):
+
+| App          | Run | App process | Cloud's nginx | Container total | Cloud metric | Peak req/s |
+| ------------ | --: | ----------: | ------------: | --------------: | -----------: | ---------: |
+| Laravel Rust |   1 |   184.5 MiB |     215.1 MiB |       404.8 MiB |      402 MiB |    1,369.6 |
+| Laravel Rust |   2 |   182.2 MiB |     212.9 MiB |       397.8 MiB |      396 MiB |    1,376.2 |
+| bunavel      |   1 |    89.9 MiB |     131.0 MiB |       172.9 MiB |      158 MiB |    1,961.0 |
+| bunavel      |   2 |   104.5 MiB |     187.9 MiB |       231.9 MiB |      165 MiB |    1,977.5 |
+| bunavel AOT  |   1 |    60.7 MiB |     103.8 MiB |       139.6 MiB |      130 MiB |    1,996.8 |
+| bunavel AOT  |   2 |    61.6 MiB |      87.6 MiB |       133.5 MiB |      113 MiB |    2,009.4 |
+
+Each column is its own peak over the run. The parts also don't add up to the container total
+because the container doesn't appear to be charged for the app's file-backed pages, such as its
+executable, which the app's resident memory includes.
+
+- **Cloud's metric counts nginx.** nginx's peak was larger than the app's in every run, and it grew
+  with load: Laravel Rust's, at full CPU, reached 213–215 MiB. Cloud's metric samples every 2
+  minutes, so it can also miss the peak, as in bunavel's second run (165 against 232 MiB).
+- **The app process varies less than nginx.** Laravel Rust's and bunavel AOT's peaks stayed within
+  2.3 MiB between runs and bunavel's within 15 MiB, while nginx varied by up to 57 MiB.
+- **Laravel Rust's process, at about 183 MiB, is close to the 179 MB in Laravel's post.** That
+  likely explains the memory gap in the caveats below: the post probably measured the app process.
+- **bunavel AOT didn't regress.** Locally, 14 Bun canary builds from 15 and 16 December all peaked
+  at 58–65 MiB under the same load, with and without `Bunavel.cluster`. The first runs' 55 MiB is
+  below the process's own peak, which fits the container not being charged for file-backed pages:
+  AOT's anonymous memory peaked at about 35 MiB, plus about 20 MiB for an idle nginx. We can't
+  confirm that from the first runs' data, which is another reason not to rely on the metric.
+- The sampler ran on the same vCPU as the app. Laravel Rust, at its CPU limit, peaked about 6% lower
+  in these runs, so throughput comes from the last round and memory from these runs.
+- Memory here leaves out Cloud's nginx, which still uses memory in the same container.
+
+### Last round setup
+
+- The same Cloud setup as below, with this fork at `6e4bd5f`. Before the run, each bunavel app's
+  feed on Cloud was checked against Laravel Rust's.
+- `laravel-rust/` is unchanged from upstream, which locks the `laravel-rust` crate at 0.1.0. Laravel
+  released 0.4.0 on 16 December; we haven't benchmarked it.
+- bunavel AOT canaries: `dbe2e5710` in the last round, `9604beadf` and `8b504fbb8` in the two memory
+  runs.
+
+### Every run in the last round
+
+| App          | Run | Peak req/s | Median / p95 / p99 at peak | Failed requests | Container memory | Peak CPU |
+| ------------ | --: | ---------: | -------------------------: | --------------: | ---------------: | -------: |
+| Laravel Rust |   1 |    1,459.6 |     59.4 / 94.7 / 116.2 ms |  0 of 1,069,226 |          396 MiB |    97.7% |
+| bunavel      |   1 |    1,976.2 |   157.3 / 279.2 / 330.1 ms |  1 of 1,194,469 |          157 MiB |    93.1% |
+| bunavel AOT  |   1 |    1,965.4 |   131.2 / 249.5 / 292.9 ms | 12 of 1,195,668 |          143 MiB |    89.3% |
+| bunavel AOT  |   2 |    1,972.8 |   124.6 / 233.9 / 276.7 ms |  2 of 1,195,595 |          122 MiB |    90.2% |
+
+| App          | Run | Median / p95 / p99 at 50 req/s, best window | Median / p95 / p99, whole run | Failed requests |
+| ------------ | --: | ------------------------------------------: | ----------------------------: | --------------: |
+| Laravel Rust |   1 |                     58.3 / 101.7 / 157.9 ms |        58.7 / 93.8 / 157.0 ms |     0 of 14,998 |
+| bunavel      |   1 |                     57.1 / 140.2 / 201.9 ms |       56.3 / 113.3 / 158.5 ms |     0 of 14,999 |
+| bunavel AOT  |   1 |                     85.8 / 162.6 / 210.3 ms |       86.0 / 122.5 / 166.9 ms |     0 of 14,998 |
+| bunavel AOT  |   2 |                     86.3 / 149.9 / 205.5 ms |       85.2 / 120.1 / 160.6 ms |     0 of 14,996 |
+
 ## Summary
 
 Mean of the runs: two for Laravel Rust, bunavel and bunavel AOT, three for the two Drizzle builds.
